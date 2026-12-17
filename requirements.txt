@@ -3,3 +3,5 @@ uvicorn
 pydantic[email]
 pyjwt
 httpx
+python-dotenv
+pytest

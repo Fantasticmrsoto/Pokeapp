@@ -1,3 +1,5 @@
+import time
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -7,7 +9,10 @@ router = APIRouter(prefix="/api/pokemon", tags=["Pokémon"], dependencies=[Depen
 
 POKEAPI = "https://pokeapi.co/api/v2"
 SPRITE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{}.png"
-_nombres = []  # se llena la primera vez que alguien busca
+DURACION_CACHE = 60 * 60  # 1 hora
+
+_nombres = []  # lista de todos los Pokémon, se llena la primera vez que alguien busca
+_cache = {}  # nombre -> (momento en que se guardó, datos del Pokémon)
 
 
 def consultar(url):
@@ -26,6 +31,30 @@ def obtener_nombres():
     return _nombres
 
 
+def obtener_pokemon(nombre: str) -> dict:
+    """Trae un Pokémon de PokéAPI, o de la caché si se consultó hace menos de 1 hora."""
+    nombre = nombre.lower().strip()
+    guardado = _cache.get(nombre)
+    if guardado and time.time() - guardado[0] < DURACION_CACHE:
+        return guardado[1]
+
+    r = consultar(f"{POKEAPI}/pokemon/{nombre}")
+    if r.status_code == 404:
+        raise HTTPException(status_code=404, detail="Pokémon no encontrado")
+    p = r.json()
+    datos = {
+        "id": p["id"],
+        "nombre": p["name"],
+        "imagen": p["sprites"]["other"]["official-artwork"]["front_default"] or p["sprites"]["front_default"],
+        "tipos": [t["type"]["name"] for t in p["types"]],
+        "altura": p["height"] / 10,
+        "peso": p["weight"] / 10,
+        "estadisticas": {s["stat"]["name"]: s["base_stat"] for s in p["stats"]},
+    }
+    _cache[nombre] = (time.time(), datos)
+    return datos
+
+
 @router.get("/buscar")
 def buscar(q: str = Query(min_length=1, max_length=30)):
     q = q.lower().strip()
@@ -35,16 +64,4 @@ def buscar(q: str = Query(min_length=1, max_length=30)):
 
 @router.get("/{nombre}")
 def detalle(nombre: str):
-    r = consultar(f"{POKEAPI}/pokemon/{nombre.lower()}")
-    if r.status_code == 404:
-        raise HTTPException(status_code=404, detail="Pokémon no encontrado")
-    p = r.json()
-    return {
-        "id": p["id"],
-        "nombre": p["name"],
-        "imagen": p["sprites"]["other"]["official-artwork"]["front_default"] or p["sprites"]["front_default"],
-        "tipos": [t["type"]["name"] for t in p["types"]],
-        "altura": p["height"] / 10,
-        "peso": p["weight"] / 10,
-        "estadisticas": {s["stat"]["name"]: s["base_stat"] for s in p["stats"]},
-    }
+    return obtener_pokemon(nombre)

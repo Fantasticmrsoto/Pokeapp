@@ -3,7 +3,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from database import crear_tablas
-from routers import pokemon, usuarios
+from routers import favoritos, pokemon, usuarios
 
 app = FastAPI(title="PokeApp", description="Login + PokéAPI con FastAPI", version="1.0.0")
 
@@ -11,7 +11,7 @@ crear_tablas()
 
 app.include_router(usuarios.router)
 app.include_router(pokemon.router)
-
+app.include_router(favoritos.router)
 
 
 # La dirección principal lleva directo al login

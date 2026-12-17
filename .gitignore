@@ -4,3 +4,5 @@ usuarios.db
 .instalado
 .venv/
 venv/
+.env
+.pytest_cache/
