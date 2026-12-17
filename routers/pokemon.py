@@ -13,6 +13,12 @@ DURACION_CACHE = 60 * 60  # 1 hora
 
 _nombres = []  # lista de todos los Pokémon, se llena la primera vez que alguien busca
 _cache = {}  # nombre -> (momento en que se guardó, datos del Pokémon)
+_cache_tipos = {}  # tipo -> lista de Pokémon de ese tipo
+
+TIPOS = [
+    "normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground",
+    "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy",
+]
 
 
 def consultar(url):
@@ -60,6 +66,23 @@ def buscar(q: str = Query(min_length=1, max_length=30)):
     q = q.lower().strip()
     resultados = [p for p in obtener_nombres() if q in p["nombre"]]
     return resultados[:20]
+
+
+@router.get("/tipo/{tipo}")
+def por_tipo(tipo: str):
+    tipo = tipo.lower().strip()
+    if tipo not in TIPOS:
+        raise HTTPException(status_code=404, detail="Ese tipo no existe")
+    if tipo not in _cache_tipos:
+        r = consultar(f"{POKEAPI}/type/{tipo}")
+        lista = []
+        for item in r.json()["pokemon"]:
+            p = item["pokemon"]
+            id_ = int(p["url"].rstrip("/").split("/")[-1])
+            if id_ < 10000:  # se omiten las formas especiales (mega, regionales, etc.)
+                lista.append({"id": id_, "nombre": p["name"], "imagen": SPRITE.format(id_)})
+        _cache_tipos[tipo] = sorted(lista, key=lambda p: p["id"])
+    return _cache_tipos[tipo]
 
 
 @router.get("/{nombre}")

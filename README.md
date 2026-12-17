@@ -16,7 +16,7 @@ pokeapp/
 │   ├── pokemon.py       # Búsqueda y detalle de Pokémon (con caché)
 │   └── favoritos.py     # Favoritos de cada usuario
 ├── tests/               # Pruebas automáticas con pytest
-├── frontend/            # index.html (login), registro.html, inicio.html, app.js
+├── frontend/            # index.html (login), registro.html, inicio.html, perfil.html, app.js
 ├── .env.example         # Plantilla de configuración
 └── requirements.txt
 ```
@@ -55,6 +55,7 @@ Las pruebas usan una base de datos temporal y respuestas simuladas de PokéAPI, 
 | PUT | `/api/perfil` | Sí | Edita nombre y apellido |
 | PUT | `/api/perfil/password` | Sí | Cambia la contraseña (pide la actual) |
 | GET | `/api/pokemon/buscar?q=` | Sí | Busca Pokémon cuyo nombre contenga el texto |
+| GET | `/api/pokemon/tipo/{tipo}` | Sí | Pokémon de un tipo (fire, water, grass...) |
 | GET | `/api/pokemon/{nombre}` | Sí | Detalle de un Pokémon (imagen, tipos, estadísticas) |
 | GET | `/api/favoritos` | Sí | Lista los favoritos del usuario |
 | POST | `/api/favoritos` | Sí | Agrega un favorito (se valida que exista en PokéAPI) |
@@ -70,3 +71,11 @@ Las pruebas usan una base de datos temporal y respuestas simuladas de PokéAPI, 
 - Cambio de contraseña: la actual debe ser correcta (400) y la nueva distinta a la actual.
 - Favoritos: no se repiten (409), el Pokémon debe existir (404) y cada usuario solo ve los suyos.
 - Si PokéAPI no responde, el backend devuelve 502. Los Pokémon consultados se guardan en caché durante 1 hora.
+
+## Frontend
+
+- **Login y registro** con botón para mostrar u ocultar la contraseña.
+- **Validación en vivo en el registro:** muestra qué reglas de la contraseña se cumplen, avisa si las contraseñas no coinciden o el correo no es válido, y el botón solo se activa cuando todo está correcto.
+- **Vista principal:** buscador en tiempo real, filtro por tipo con los colores de cada tipo, detalle con barras de estadísticas y sección "Mis favoritos" (se agregan o quitan con la estrella ☆/⭐).
+- **Mi perfil:** editar nombre y apellido, y cambiar la contraseña con la misma validación en vivo.
+- Todas las páginas internas regresan al login si no hay sesión.

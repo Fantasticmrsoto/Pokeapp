@@ -23,3 +23,18 @@ def test_cache(client, auth):
     client.get("/api/pokemon/pikachu", headers=auth)
     # La segunda vez sale de la caché: PokéAPI se consultó una sola vez
     assert client.llamadas_pokeapi.call_count == 1
+
+
+def test_por_tipo(client, auth):
+    r = client.get("/api/pokemon/tipo/fire", headers=auth)
+    assert r.status_code == 200
+    # Ordenados por número y sin las formas especiales (id >= 10000)
+    assert [p["nombre"] for p in r.json()] == ["charmander", "charizard"]
+
+
+def test_tipo_inexistente(client, auth):
+    assert client.get("/api/pokemon/tipo/pizza", headers=auth).status_code == 404
+
+
+def test_por_tipo_requiere_token(client):
+    assert client.get("/api/pokemon/tipo/fire").status_code == 401

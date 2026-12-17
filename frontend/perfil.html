@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi perfil · PokeApp</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <nav class="navbar bg-danger px-3">
+    <a class="navbar-brand text-white" href="inicio.html">PokeApp</a>
+    <span>
+      <a class="btn btn-sm btn-outline-light" href="inicio.html">← Volver</a>
+      <button class="btn btn-sm btn-light ms-1" onclick="cerrarSesion()">Cerrar sesión</button>
+    </span>
+  </nav>
+
+  <div class="container py-4" style="max-width:520px">
+    <div class="card shadow-sm p-4 mb-4">
+      <h4 class="mb-3">Mis datos</h4>
+      <div id="msg-datos"></div>
+      <form id="form-datos">
+        <label class="form-label small text-muted mb-0">Correo</label>
+        <input class="form-control mb-2" id="correo" disabled>
+        <div class="row g-2 mb-3">
+          <div class="col"><label class="form-label small text-muted mb-0">Nombre</label>
+            <input class="form-control" id="nombre" required minlength="2"></div>
+          <div class="col"><label class="form-label small text-muted mb-0">Apellido</label>
+            <input class="form-control" id="apellido" required minlength="2"></div>
+        </div>
+        <button class="btn btn-danger w-100">Guardar cambios</button>
+      </form>
+    </div>
+
+    <div class="card shadow-sm p-4">
+      <h4 class="mb-3">Cambiar contraseña</h4>
+      <div id="msg-password"></div>
+      <form id="form-password">
+        <input class="form-control mb-2" type="password" id="actual" placeholder="Contraseña actual" required>
+        <input class="form-control mb-1" type="password" id="nueva" placeholder="Contraseña nueva" required>
+        <ul class="list-unstyled small mb-2 ms-1" id="reglas"></ul>
+        <input class="form-control mb-1" type="password" id="confirmar" placeholder="Confirmar contraseña nueva" required>
+        <div class="small mb-3 ms-1" id="coinciden"></div>
+        <button class="btn btn-danger w-100" id="boton-password" disabled>Cambiar contraseña</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    agregarOjos();
+
+    // Cargar los datos actuales (si no hay sesión, de vuelta al login)
+    api("/api/perfil")
+      .then(u => { correo.value = u.correo; nombre.value = u.nombre; apellido.value = u.apellido; })
+      .catch(cerrarSesion);
+
+    document.getElementById("form-datos").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/perfil", {
+          method: "PUT",
+          body: JSON.stringify({ nombre: nombre.value, apellido: apellido.value }),
+        });
+        mostrarMensaje("msg-datos", "Datos actualizados", "success");
+      } catch (err) {
+        mostrarMensaje("msg-datos", err.mensaje);
+      }
+    });
+
+    // Validación en vivo de la contraseña nueva
+    function validar() {
+      const ok = revisarPassword(nueva.value, "reglas");
+      const coincide = confirmar.value !== "" && confirmar.value === nueva.value;
+      coinciden.innerHTML = confirmar.value === "" ? "" : coincide
+        ? '<span class="text-success">✔ Las contraseñas coinciden</span>'
+        : '<span class="text-danger">✖ Las contraseñas no coinciden</span>';
+      document.getElementById("boton-password").disabled = !(actual.value && ok && coincide);
+    }
+    document.querySelectorAll("#form-password input").forEach(i => i.addEventListener("input", validar));
+    validar();
+
+    document.getElementById("form-password").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/perfil/password", {
+          method: "PUT",
+          body: JSON.stringify({
+            password_actual: actual.value, password_nueva: nueva.value, confirmar_password: confirmar.value,
+          }),
+        });
+        mostrarMensaje("msg-password", "Contraseña actualizada", "success");
+        e.target.reset();
+        validar();
+      } catch (err) {
+        mostrarMensaje("msg-password", err.mensaje);
+      }
+    });
+  </script>
+</body>
+</html>

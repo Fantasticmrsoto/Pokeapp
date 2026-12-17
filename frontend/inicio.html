@@ -4,29 +4,68 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inicio · PokeApp</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <style>.poke { cursor:pointer } .poke:hover { transform:scale(1.04) } .poke img { width:96px; height:96px }</style>
+  <style>
+    .poke { cursor: pointer; transition: transform .15s; position: relative }
+    .poke:hover { transform: scale(1.04) }
+    .poke img { width: 96px; height: 96px }
+    .estrella { position: absolute; top: 4px; right: 8px; font-size: 1.3rem; cursor: pointer;
+                background: none; border: none; line-height: 1 }
+    .chip { border: 2px solid transparent; color: #fff }
+    .chip.activo { border-color: #222; box-shadow: 0 0 0 2px #fff inset }
+    .barra { height: 10px }
+  </style>
 </head>
 <body class="bg-light">
   <nav class="navbar bg-danger px-3">
     <span class="navbar-brand text-white">PokeApp</span>
     <span class="text-white">Hola, <b id="usuario"></b>
-      <button class="btn btn-sm btn-light ms-2" id="salir">Cerrar sesión</button></span>
+      <a class="btn btn-sm btn-outline-light ms-2" href="perfil.html">Mi perfil</a>
+      <button class="btn btn-sm btn-light ms-1" onclick="cerrarSesion()">Cerrar sesión</button></span>
   </nav>
+
   <div class="container py-4">
-    <input class="form-control form-control-lg mb-3" id="buscador" placeholder="Busca un Pokémon... (ej: pika)">
+    <input class="form-control form-control-lg mb-2" id="buscador" placeholder="Busca un Pokémon... (ej: pika)">
+    <div class="d-flex flex-wrap gap-1 mb-3" id="chips"></div>
+
     <div id="detalle"></div>
+
+    <h5 id="titulo-favoritos">⭐ Mis favoritos</h5>
+    <div class="row g-3 mb-4" id="favoritos"></div>
+
+    <h5 id="titulo-resultados"></h5>
     <div class="row g-3" id="resultados"></div>
   </div>
+
   <script src="app.js"></script>
   <script>
+    let favoritos = new Set();   // nombres de mis favoritos
+    let tipoActivo = null;       // tipo elegido en el filtro (o null)
+    let listaTipo = [];          // Pokémon del tipo elegido
+
     // 1. Si no hay sesión válida, de vuelta al login
     api("/api/perfil")
-      .then(u => (usuario.textContent = u.nombre + " " + u.apellido))
-      .catch(() => { localStorage.removeItem("token"); location.href = "index.html"; });
+      .then(u => { usuario.textContent = u.nombre + " " + u.apellido; cargarFavoritos(); })
+      .catch(cerrarSesion);
 
-    salir.onclick = () => { localStorage.removeItem("token"); location.href = "index.html"; };
+    // 2. Botones de filtro por tipo
+    chips.innerHTML = Object.entries(TIPOS).map(([clave, [nombre, color]]) =>
+      `<button class="btn btn-sm chip" style="background:${color}" data-tipo="${clave}">${nombre}</button>`
+    ).join("");
+    chips.addEventListener("click", async (e) => {
+      const tipo = e.target.dataset.tipo;
+      if (!tipo) return;
+      tipoActivo = tipoActivo === tipo ? null : tipo;  // clic de nuevo = quitar filtro
+      chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("activo", c.dataset.tipo === tipoActivo));
+      listaTipo = [];
+      if (tipoActivo) {
+        resultados.innerHTML = '<p class="text-muted">Cargando...</p>';
+        try { listaTipo = await api("/api/pokemon/tipo/" + tipoActivo); }
+        catch (err) { resultados.innerHTML = `<p class="text-danger">${err.mensaje}</p>`; return; }
+      }
+      buscar();
+    });
 
-    // 2. Buscador en tiempo real (espera 300 ms después de dejar de escribir)
+    // 3. Buscador en tiempo real (espera 300 ms después de dejar de escribir)
     let espera;
     buscador.addEventListener("input", () => {
       clearTimeout(espera);
@@ -34,39 +73,103 @@
     });
 
     async function buscar() {
-      const q = buscador.value.trim();
-      detalle.innerHTML = "";
-      if (!q) { resultados.innerHTML = ""; return; }
-      resultados.innerHTML = '<p class="text-muted">Buscando...</p>';
+      const q = buscador.value.trim().toLowerCase();
+      let lista;
+      if (tipoActivo) {
+        // Con filtro de tipo: se filtra la lista de ese tipo por el texto escrito
+        lista = listaTipo.filter(p => p.nombre.includes(q));
+        titulo_resultados(`Tipo ${TIPOS[tipoActivo][0]}: ${lista.length} Pokémon`);
+        lista = lista.slice(0, 60);
+      } else if (q) {
+        try { lista = await api("/api/pokemon/buscar?q=" + encodeURIComponent(q)); }
+        catch (err) { resultados.innerHTML = `<p class="text-danger">${err.mensaje}</p>`; return; }
+        titulo_resultados("Resultados");
+      } else {
+        titulo_resultados(""); resultados.innerHTML = ""; return;
+      }
+      resultados.innerHTML = lista.length ? lista.map(tarjeta).join("")
+        : '<p class="text-muted">Sin resultados</p>';
+    }
+
+    function titulo_resultados(texto) { document.getElementById("titulo-resultados").textContent = texto; }
+
+    // Tarjeta pequeña de un Pokémon, con su estrella de favorito
+    function tarjeta(p) {
+      const es = favoritos.has(p.nombre);
+      return `
+        <div class="col-6 col-md-3 col-lg-2">
+          <div class="card poke text-center p-2" onclick="verDetalle('${p.nombre}')">
+            <button class="estrella" title="${es ? "Quitar de" : "Agregar a"} favoritos"
+              onclick="event.stopPropagation(); alternarFavorito('${p.nombre}')">${es ? "⭐" : "☆"}</button>
+            <img src="${p.imagen}" class="mx-auto" alt="${p.nombre}" onerror="this.style.visibility='hidden'">
+            <small class="text-muted">#${p.id ?? p.pokemon_id}</small>
+            <b class="text-capitalize">${p.nombre}</b>
+          </div>
+        </div>`;
+    }
+
+    // 4. Favoritos
+    async function cargarFavoritos() {
+      const lista = await api("/api/favoritos");
+      favoritos = new Set(lista.map(f => f.nombre));
+      document.getElementById("favoritos").innerHTML = lista.length
+        ? lista.map(f => tarjeta({ ...f, imagen: f.imagen })).join("")
+        : '<p class="text-muted">Aún no tienes favoritos. Toca la ☆ de un Pokémon para guardarlo.</p>';
+    }
+
+    async function alternarFavorito(nombre) {
       try {
-        const lista = await api("/api/pokemon/buscar?q=" + encodeURIComponent(q));
-        resultados.innerHTML = lista.length ? lista.map(p => `
-          <div class="col-6 col-md-3 col-lg-2">
-            <div class="card poke text-center p-2" onclick="verDetalle('${p.nombre}')">
-              <img src="${p.imagen}" class="mx-auto" alt="${p.nombre}">
-              <small class="text-muted">#${p.id}</small>
-              <b class="text-capitalize">${p.nombre}</b>
-            </div>
-          </div>`).join("") : '<p class="text-muted">Sin resultados</p>';
+        if (favoritos.has(nombre)) {
+          await api("/api/favoritos/" + nombre, { method: "DELETE" });
+        } else {
+          await api("/api/favoritos", { method: "POST", body: JSON.stringify({ nombre }) });
+        }
+        await cargarFavoritos();
+        buscar();
+        const abierto = document.getElementById("detalle").dataset.nombre;
+        if (abierto) verDetalle(abierto, false);
       } catch (err) {
-        resultados.innerHTML = `<p class="text-danger">${err.mensaje}</p>`;
+        alertaDetalle(err.mensaje);
       }
     }
 
-    // 3. Detalle de un Pokémon
-    async function verDetalle(nombre) {
-      const p = await api("/api/pokemon/" + nombre);
-      const stats = Object.entries(p.estadisticas).map(([k, v]) =>
-        `<div class="small">${k}: <b>${v}</b></div>`).join("");
+    function alertaDetalle(texto) {
+      detalle.innerHTML = `<div class="alert alert-danger">${texto}</div>`;
+    }
+
+    // 5. Detalle de un Pokémon con barras de estadísticas
+    async function verDetalle(nombre, subir = true) {
+      let p;
+      try { p = await api("/api/pokemon/" + nombre); }
+      catch (err) { alertaDetalle(err.mensaje); return; }
+      const color = (TIPOS[p.tipos[0]] || ["", "#dc3545"])[1];
+      const stats = Object.entries(p.estadisticas).map(([k, v]) => `
+        <div class="d-flex align-items-center mb-1">
+          <small style="width:110px">${NOMBRES_STATS[k] || k}</small>
+          <small class="fw-bold text-end me-2" style="width:30px">${v}</small>
+          <div class="progress flex-grow-1 barra">
+            <div class="progress-bar" style="width:${Math.min(v / 200 * 100, 100)}%; background:${color}"></div>
+          </div>
+        </div>`).join("");
+      const es = favoritos.has(p.nombre);
+      detalle.dataset.nombre = p.nombre;
       detalle.innerHTML = `
-        <div class="card mb-4 p-3"><div class="row align-items-center">
-          <div class="col-md-3 text-center"><img src="${p.imagen}" style="max-width:180px"></div>
-          <div class="col-md-9">
-            <h3 class="text-capitalize">#${p.id} ${p.nombre}</h3>
-            <p>${p.tipos.map(t => `<span class="badge bg-secondary me-1">${t}</span>`).join("")}</p>
-            <p>Altura: ${p.altura} m · Peso: ${p.peso} kg</p>${stats}
-          </div></div></div>`;
-      window.scrollTo(0, 0);
+        <div class="card mb-4 p-3" style="border-top:6px solid ${color}">
+          <button class="btn-close position-absolute top-0 end-0 m-2" title="Cerrar"
+            onclick="detalle.innerHTML=''; delete detalle.dataset.nombre"></button>
+          <div class="row align-items-center">
+            <div class="col-md-4 text-center"><img src="${p.imagen}" style="max-width:200px" class="img-fluid"></div>
+            <div class="col-md-8">
+              <h3 class="text-capitalize">#${p.id} ${p.nombre}</h3>
+              <p>${p.tipos.map(badgeTipo).join("")}</p>
+              <p class="mb-2">Altura: ${p.altura} m · Peso: ${p.peso} kg</p>
+              ${stats}
+              <button class="btn btn-sm ${es ? "btn-warning" : "btn-outline-warning"} mt-2"
+                onclick="alternarFavorito('${p.nombre}')">${es ? "⭐ Quitar de favoritos" : "☆ Agregar a favoritos"}</button>
+            </div>
+          </div>
+        </div>`;
+      if (subir) window.scrollTo(0, 0);
     }
   </script>
 </body>

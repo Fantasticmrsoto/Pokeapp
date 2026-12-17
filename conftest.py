@@ -23,10 +23,19 @@ PIKACHU = {
 }
 
 
+FUEGO = {"pokemon": [
+    {"pokemon": {"name": "charizard", "url": "https://pokeapi.co/api/v2/pokemon/6/"}},
+    {"pokemon": {"name": "charmander", "url": "https://pokeapi.co/api/v2/pokemon/4/"}},
+    {"pokemon": {"name": "charizard-mega-x", "url": "https://pokeapi.co/api/v2/pokemon/10034/"}},
+]}
+
+
 def pokeapi_falsa(url, timeout=15):
     r = MagicMock()
     if "limit=" in url:
         r.status_code, r.json.return_value = 200, LISTA
+    elif url.endswith("/type/fire"):
+        r.status_code, r.json.return_value = 200, FUEGO
     elif url.endswith("/pikachu"):
         r.status_code, r.json.return_value = 200, PIKACHU
     else:
@@ -43,6 +52,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(pokemon.httpx, "get", llamadas)
     pokemon._nombres.clear()
     pokemon._cache.clear()
+    pokemon._cache_tipos.clear()
     c = TestClient(app)
     c.llamadas_pokeapi = llamadas
     return c

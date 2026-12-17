@@ -7,24 +7,43 @@
 </head>
 <body class="bg-light d-flex align-items-center" style="min-height:100vh">
   <div class="container" style="max-width:420px">
-    <div class="card shadow-sm p-4">
+    <div class="card shadow-sm p-4 my-4">
       <h3 class="text-center mb-3">Crear cuenta</h3>
       <div id="mensaje"></div>
-      <form id="form-registro">
+      <form id="form-registro" novalidate>
         <div class="row g-2 mb-2">
           <div class="col"><input class="form-control" id="nombre" placeholder="Nombre" required></div>
           <div class="col"><input class="form-control" id="apellido" placeholder="Apellido" required></div>
         </div>
         <input class="form-control mb-2" type="email" id="correo" placeholder="Correo" required>
-        <input class="form-control mb-2" type="password" id="password" placeholder="Contraseña (mín. 8, con mayúscula y número)" required>
-        <input class="form-control mb-3" type="password" id="confirmar" placeholder="Confirmar contraseña" required>
-        <button class="btn btn-danger w-100">Registrarme</button>
+        <input class="form-control mb-1" type="password" id="password" placeholder="Contraseña" required>
+        <ul class="list-unstyled small mb-2 ms-1" id="reglas"></ul>
+        <input class="form-control mb-1" type="password" id="confirmar" placeholder="Confirmar contraseña" required>
+        <div class="small mb-3 ms-1" id="coinciden"></div>
+        <button class="btn btn-danger w-100" id="boton" disabled>Registrarme</button>
       </form>
       <p class="text-center mt-3 mb-0">¿Ya tienes cuenta? <a href="index.html">Inicia sesión</a></p>
     </div>
   </div>
   <script src="app.js"></script>
   <script>
+    agregarOjos();
+
+    // Validación en vivo: el botón solo se activa cuando todo está correcto
+    function validar() {
+      const passwordOk = revisarPassword(password.value, "reglas");
+      const coincide = confirmar.value !== "" && confirmar.value === password.value;
+      coinciden.innerHTML = confirmar.value === "" ? "" : coincide
+        ? '<span class="text-success">✔ Las contraseñas coinciden</span>'
+        : '<span class="text-danger">✖ Las contraseñas no coinciden</span>';
+      const correoOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.value);
+      correo.classList.toggle("is-invalid", correo.value !== "" && !correoOk);
+      boton.disabled = !(nombre.value.trim().length >= 2 && apellido.value.trim().length >= 2
+                         && correoOk && passwordOk && coincide);
+    }
+    document.querySelectorAll("#form-registro input").forEach(i => i.addEventListener("input", validar));
+    validar();
+
     document.getElementById("form-registro").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
